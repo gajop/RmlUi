@@ -252,7 +252,15 @@ void ElementEffects::RenderEffects(RenderStage render_stage)
 			render_manager->PushLayer();
 		}
 
+		FilterHandleList backdrop_filter_handles;
 		if (!backdrop_filters.empty())
+		{
+			for (auto& filter : backdrop_filters)
+				filter.compiled.AddHandleTo(backdrop_filter_handles);
+		}
+
+		// With no backdrop filter compiled, the backdrop is left as it is: composited unfiltered, it would be blended over itself.
+		if (!backdrop_filter_handles.empty())
 		{
 			const LayerHandle backdrop_destination_layer = render_manager->GetTopLayer();
 
@@ -265,12 +273,8 @@ void ElementEffects::RenderEffects(RenderStage render_stage)
 			render_manager->PushLayer();
 			const LayerHandle backdrop_temp_layer = render_manager->GetTopLayer();
 
-			FilterHandleList filter_handles;
-			for (auto& filter : backdrop_filters)
-				filter.compiled.AddHandleTo(filter_handles);
-
 			// Render the backdrop filters in the extended scissor region including any ink overflow.
-			render_manager->CompositeLayers(backdrop_source_layer, backdrop_temp_layer, BlendMode::Blend, filter_handles);
+			render_manager->CompositeLayers(backdrop_source_layer, backdrop_temp_layer, BlendMode::Blend, backdrop_filter_handles);
 
 			// Then composite the filter output to our destination while applying our clipping region, including any border-radius.
 			ApplyClippingRegion(PropertyId::BackdropFilter);
