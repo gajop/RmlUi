@@ -415,6 +415,11 @@ void ReleaseCompiledGeometry(RenderInterface* match_render_interface)
 
 void ReleaseFontResources()
 {
+	ReleaseFontResources([](Context& context) { context.Update(); });
+}
+
+void ReleaseFontResources(const Function<void(Context&)>& update_context)
+{
 	if (!font_interface)
 		return;
 
@@ -424,7 +429,7 @@ void ReleaseFontResources()
 	font_interface->ReleaseFontResources();
 
 	for (const auto& name_context : core_data->contexts)
-		name_context.second->Update();
+		update_context(*name_context.second);
 }
 
 void ReleaseRenderManagers()

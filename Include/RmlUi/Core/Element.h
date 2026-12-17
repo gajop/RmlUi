@@ -793,6 +793,7 @@ private:
 	friend class Rml::LayoutEngine;
 	friend class Rml::ElementScroll;
 	friend RMLUICORE_API void Rml::ReleaseFontResources();
+	friend RMLUICORE_API void Rml::ReleaseFontResources(const Function<void(Context&)>&);
 };
 
 } // namespace Rml
