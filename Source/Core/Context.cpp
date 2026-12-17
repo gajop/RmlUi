@@ -800,6 +800,10 @@ bool Context::ProcessMouseButtonCancel(int button_index, int key_modifier_state)
 	{
 		ResetActiveChain();
 
+		// The press is no half of a double-click.
+		last_click_element = nullptr;
+		last_click_time = 0;
+
 		if (drag)
 		{
 			if (drag_started)
