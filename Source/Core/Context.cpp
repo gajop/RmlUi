@@ -792,6 +792,44 @@ bool Context::ProcessMouseButtonUp(int button_index, int key_modifier_state)
 	return result;
 }
 
+bool Context::ProcessMouseButtonCancel(int button_index, int key_modifier_state)
+{
+	const bool result = !IsMouseInteracting();
+
+	if (button_index == 0)
+	{
+		ResetActiveChain();
+
+		if (drag)
+		{
+			if (drag_started)
+			{
+				Dictionary drag_parameters;
+				GenerateMouseEventParameters(drag_parameters);
+				GenerateDragEventParameters(drag_parameters);
+				GenerateKeyModifierEventParameters(drag_parameters, key_modifier_state);
+
+				if (drag_hover && drag_verbose)
+					drag_hover->DispatchEvent(EventId::Dragout, drag_parameters);
+
+				if (drag)
+					drag->DispatchEvent(EventId::Dragend, drag_parameters);
+
+				ReleaseDragClone();
+			}
+
+			drag = nullptr;
+			drag_hover = nullptr;
+			drag_hover_chain.clear();
+		}
+	}
+
+	if (scroll_controller->HasAutoscrollMoved())
+		scroll_controller->Reset();
+
+	return result;
+}
+
 bool Context::ProcessMouseWheel(float wheel_delta, int key_modifier_state)
 {
 	return ProcessMouseWheel(Vector2f{0.f, wheel_delta}, key_modifier_state);
