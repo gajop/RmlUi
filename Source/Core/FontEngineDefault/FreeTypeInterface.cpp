@@ -62,7 +62,11 @@ bool FreeType::GetFaceVariations(Span<const byte> data, Vector<FaceVariation>& o
 	FT_MM_Var* var = nullptr;
 	error = FT_Get_MM_Var(face, &var);
 	if (error)
+	{
+		// Not a variable font: no variations, and the face was only opened to look.
+		FT_Done_Face(face);
 		return true;
+	}
 
 	unsigned int axis_index_weight = 0;
 	unsigned int axis_index_width = 1;
