@@ -28,6 +28,8 @@ public:
 
 	/// Clear the style sheet cache.
 	static void ClearStyleSheetCache();
+	/// Clear the style sheet cache of one domain (FileInterface::GetDomain).
+	static void ClearStyleSheetCache(int domain);
 
 	/// Returns one of the available node selectors.
 	/// @param name[in] The name of the desired selector.
@@ -40,9 +42,9 @@ private:
 	// Loads an individual style sheet
 	UniquePtr<const StyleSheetContainer> LoadStyleSheetContainer(const String& sheet);
 
-	// Individual loaded stylesheets
+	// Individual loaded stylesheets, by file domain
 	using StyleSheets = UnorderedMap<String, UniquePtr<const StyleSheetContainer>>;
-	StyleSheets stylesheets;
+	UnorderedMap<int, StyleSheets> stylesheets;
 
 	// Custom complex selectors available for style sheets.
 	using SelectorMap = UnorderedMap<String, StructuralSelectorType>;

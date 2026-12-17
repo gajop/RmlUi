@@ -58,11 +58,19 @@ private:
 		bool load_texture_failed = false;
 	};
 
+	// What a texture is loaded from: a source in the file domain it was registered in (FileInterface::GetDomain).
+	struct FileTextureKey {
+		int domain;
+		String source;
+	};
+
 	FileTextureEntry LoadTextureEntry(RenderInterface* render_interface, const String& source);
 	FileTextureEntry& EnsureLoaded(RenderInterface* render_interface, TextureFileIndex index);
 
 	Vector<FileTextureEntry> texture_list;
-	UnorderedMap<String, TextureFileIndex> texture_map; // key: source, value: index into 'texture_list'
+	Vector<FileTextureKey> texture_keys; // parallel to 'texture_list'
+	// key: domain, then source; value: index into 'texture_list'
+	UnorderedMap<int, UnorderedMap<String, TextureFileIndex>> texture_maps;
 };
 
 class TextureDatabase {

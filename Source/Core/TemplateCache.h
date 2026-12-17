@@ -23,14 +23,20 @@ public:
 
 	/// Clear the template cache.
 	static void Clear();
+	/// Clear the template cache of one domain (FileInterface::GetDomain).
+	static void Clear(int domain);
 
 private:
 	TemplateCache();
 	~TemplateCache();
 
-	using Templates = UnorderedMap<String, Template*>;
-	Templates templates;
-	Templates template_ids;
+	struct Domain {
+		UnorderedMap<String, UniquePtr<Template>> templates; // by path
+		UnorderedMap<String, Template*> template_ids;        // by name
+	};
+	// The templates read in each file domain, by path and by name. A document finds the ones of the
+	// domain it is read or changed in.
+	UnorderedMap<int, Domain> domains;
 };
 
 } // namespace Rml

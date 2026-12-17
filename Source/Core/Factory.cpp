@@ -526,9 +526,19 @@ void Factory::ClearStyleSheetCache()
 	StyleSheetFactory::ClearStyleSheetCache();
 }
 
+void Factory::ClearStyleSheetCache(int domain)
+{
+	StyleSheetFactory::ClearStyleSheetCache(domain);
+}
+
 void Factory::ClearTemplateCache()
 {
 	TemplateCache::Clear();
+}
+
+void Factory::ClearTemplateCache(int domain)
+{
+	TemplateCache::Clear(domain);
 }
 
 void Factory::RegisterEventInstancer(EventInstancer* instancer)

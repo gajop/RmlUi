@@ -1,4 +1,6 @@
 #include "StyleSheetFactory.h"
+#include "../../Include/RmlUi/Core/Core.h"
+#include "../../Include/RmlUi/Core/FileInterface.h"
 #include "../../Include/RmlUi/Core/Log.h"
 #include "../../Include/RmlUi/Core/StyleSheetContainer.h"
 #include "StreamFile.h"
@@ -44,9 +46,11 @@ void StyleSheetFactory::Shutdown()
 
 const StyleSheetContainer* StyleSheetFactory::GetStyleSheetContainer(const String& sheet_name)
 {
-	// Look up the sheet definition in the cache
-	auto it = instance->stylesheets.find(sheet_name);
-	if (it != instance->stylesheets.end())
+	// Look up the sheet definition in the cache of the files' domain
+	const int domain = GetFileInterface()->GetDomain();
+	const StyleSheets& cached = instance->stylesheets[domain];
+	auto it = cached.find(sheet_name);
+	if (it != cached.end())
 		return it->second.get();
 
 	// Don't currently have the sheet, attempt to load it
@@ -56,8 +60,8 @@ const StyleSheetContainer* StyleSheetFactory::GetStyleSheetContainer(const Strin
 
 	const StyleSheetContainer* result = sheet.get();
 
-	// Add it to the cache.
-	instance->stylesheets[sheet_name] = std::move(sheet);
+	// Add it to the cache (looked up again: loading may have added a domain).
+	instance->stylesheets[domain][sheet_name] = std::move(sheet);
 
 	return result;
 }
@@ -65,6 +69,11 @@ const StyleSheetContainer* StyleSheetFactory::GetStyleSheetContainer(const Strin
 void StyleSheetFactory::ClearStyleSheetCache()
 {
 	instance->stylesheets.clear();
+}
+
+void StyleSheetFactory::ClearStyleSheetCache(int domain)
+{
+	instance->stylesheets.erase(domain);
 }
 
 StructuralSelector StyleSheetFactory::GetSelector(const String& name)

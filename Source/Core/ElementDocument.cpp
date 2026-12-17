@@ -1,7 +1,9 @@
 #include "../../Include/RmlUi/Core/ElementDocument.h"
 #include "../../Include/RmlUi/Core/Context.h"
+#include "../../Include/RmlUi/Core/Core.h"
 #include "../../Include/RmlUi/Core/ElementText.h"
 #include "../../Include/RmlUi/Core/Factory.h"
+#include "../../Include/RmlUi/Core/FileInterface.h"
 #include "../../Include/RmlUi/Core/Profiling.h"
 #include "../../Include/RmlUi/Core/StreamMemory.h"
 #include "../../Include/RmlUi/Core/StyleSheet.h"
@@ -308,8 +310,10 @@ void ElementDocument::ReloadStyleSheet()
 		return;
 	}
 
-	Factory::ClearStyleSheetCache();
-	Factory::ClearTemplateCache();
+	// The caches of the files' domain this document is read in; other domains' open documents keep theirs.
+	const int domain = GetFileInterface()->GetDomain();
+	Factory::ClearStyleSheetCache(domain);
+	Factory::ClearTemplateCache(domain);
 	ElementPtr temp_doc = Factory::InstanceDocumentStream(nullptr, stream.get(), context->GetDocumentsBaseTag());
 	if (!temp_doc)
 	{

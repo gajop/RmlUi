@@ -38,4 +38,14 @@ bool FileInterface::LoadFile(const String& path, String& out_data)
 	return true;
 }
 
+int FileInterface::GetDomain()
+{
+	return 0;
+}
+
+int FileInterface::SetDomain(int /*domain*/)
+{
+	return 0;
+}
+
 } // namespace Rml

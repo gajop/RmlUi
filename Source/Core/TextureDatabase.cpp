@@ -1,4 +1,6 @@
 #include "TextureDatabase.h"
+#include "../../Include/RmlUi/Core/Core.h"
+#include "../../Include/RmlUi/Core/FileInterface.h"
 #include "../../Include/RmlUi/Core/Log.h"
 #include "../../Include/RmlUi/Core/RenderInterface.h"
 
@@ -91,6 +93,8 @@ FileTextureDatabase::~FileTextureDatabase()
 
 TextureFileIndex FileTextureDatabase::InsertTexture(const String& source)
 {
+	const int domain = GetFileInterface()->GetDomain();
+	auto& texture_map = texture_maps[domain];
 	auto it = texture_map.find(source);
 	if (it != texture_map.end())
 		return it->second;
@@ -99,6 +103,7 @@ TextureFileIndex FileTextureDatabase::InsertTexture(const String& source)
 	const auto index = TextureFileIndex(texture_list.size());
 	texture_map[source] = index;
 	texture_list.push_back({});
+	texture_keys.push_back({domain, source});
 
 	return index;
 }
@@ -118,13 +123,17 @@ FileTextureDatabase::FileTextureEntry FileTextureDatabase::LoadTextureEntry(Rend
 FileTextureDatabase::FileTextureEntry& FileTextureDatabase::EnsureLoaded(RenderInterface* render_interface, TextureFileIndex index)
 {
 	FileTextureEntry& entry = texture_list[size_t(index)];
-	if (!entry.texture_handle)
+	if (!entry.texture_handle && !entry.load_texture_failed)
 	{
-		auto it = std::find_if(texture_map.begin(), texture_map.end(), [index](const auto& pair) { return pair.second == index; });
-		RMLUI_ASSERT(it != texture_map.end());
-		const String& source = it->first;
-		if (!entry.load_texture_failed)
-			entry = LoadTextureEntry(render_interface, source);
+		// From the files of the domain it was registered in, whichever is current now.
+		const FileTextureKey& key = texture_keys[size_t(index)];
+		FileInterface* file_interface = GetFileInterface();
+		const int current = file_interface->GetDomain();
+		if (current != key.domain)
+			file_interface->SetDomain(key.domain);
+		entry = LoadTextureEntry(render_interface, key.source);
+		if (current != key.domain)
+			file_interface->SetDomain(current);
 	}
 	return entry;
 }
@@ -144,25 +153,30 @@ Vector2i FileTextureDatabase::GetDimensions(RenderInterface* render_interface, T
 void FileTextureDatabase::GetSourceList(StringList& source_list) const
 {
 	source_list.reserve(source_list.size() + texture_list.size());
-	for (const auto& texture : texture_map)
-		source_list.push_back(texture.first);
+	for (const FileTextureKey& key : texture_keys)
+		source_list.push_back(key.source);
 }
 
 bool FileTextureDatabase::ReleaseTexture(RenderInterface* render_interface, const String& source)
 {
-	auto it = texture_map.find(source);
-	if (it == texture_map.end())
-		return false;
-
-	FileTextureEntry& texture = texture_list[size_t(it->second)];
-	if (texture.texture_handle)
+	// The source's texture in every domain
+	bool released = false;
+	for (const auto& domain : texture_maps)
 	{
-		render_interface->ReleaseTexture(texture.texture_handle);
-		texture = {};
-		return true;
+		auto it = domain.second.find(source);
+		if (it == domain.second.end())
+			continue;
+
+		FileTextureEntry& texture = texture_list[size_t(it->second)];
+		if (texture.texture_handle)
+		{
+			render_interface->ReleaseTexture(texture.texture_handle);
+			texture = {};
+			released = true;
+		}
 	}
 
-	return false;
+	return released;
 }
 
 void FileTextureDatabase::ReleaseAllTextures(RenderInterface* render_interface)

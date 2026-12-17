@@ -131,8 +131,12 @@ public:
 	static SharedPtr<StyleSheetContainer> InstanceStyleSheetStream(Stream* stream);
 	/// Clears the style sheet cache. This will force style sheets to be reloaded.
 	static void ClearStyleSheetCache();
+	/// Clears the style sheet cache of one domain (FileInterface::GetDomain).
+	static void ClearStyleSheetCache(int domain);
 	/// Clears the template cache. This will force templates to be reloaded.
 	static void ClearTemplateCache();
+	/// Clears the template cache of one domain (FileInterface::GetDomain), names included.
+	static void ClearTemplateCache(int domain);
 
 	/// Registers an instancer for all events.
 	/// @param[in] instancer The instancer to be called.

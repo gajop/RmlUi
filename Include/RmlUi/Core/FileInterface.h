@@ -56,6 +56,16 @@ public:
 	/// @param out_data The string contents of the file.
 	/// @return True on success.
 	virtual bool LoadFile(const String& path, String& out_data);
+
+	/// Returns the domain paths name files in now. An application may let one path name a different
+	/// file at different times, such as a game's and its menu's archives mounted side by side. RmlUi
+	/// keeps what it caches from files (style sheets, templates and their names, file textures) apart
+	/// per domain, each under the domain current when it resolves the path, so each domain finds its
+	/// own. The default is one domain, 0.
+	virtual int GetDomain();
+	/// Makes a domain current and returns the one current before. RmlUi calls it only around loading a
+	/// file texture in the domain it was registered in, when that is not the current one.
+	virtual int SetDomain(int domain);
 };
 
 } // namespace Rml
