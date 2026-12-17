@@ -7,6 +7,7 @@
 #include "../../Include/RmlUi/Core/Filter.h"
 #include "../../Include/RmlUi/Core/Profiling.h"
 #include "../../Include/RmlUi/Core/StyleSheet.h"
+#include <algorithm>
 
 namespace Rml {
 
@@ -162,6 +163,11 @@ void ElementEffects::ReloadEffectsData()
 
 		if (filter_compile_failed)
 			Log::Message(Log::LT_WARNING, "Could not compile filter on element: %s", element->GetAddress().c_str());
+
+		// With no filter compiled and no mask, the element draws as without filters: a layer composited unfiltered would
+		// only clip what overflows it, which pointer input still reaches.
+		filter_layer = !mask_images.empty() ||
+			std::any_of(filters.begin(), filters.end(), [](const FilterEntry& filter) { return bool(filter.compiled); });
 	}
 }
 
@@ -179,6 +185,7 @@ void ElementEffects::ReleaseEffects()
 
 	filters.clear();
 	backdrop_filters.clear();
+	filter_layer = false;
 }
 
 void ElementEffects::RenderEffects(RenderStage render_stage)
@@ -247,7 +254,7 @@ void ElementEffects::RenderEffects(RenderStage render_stage)
 	{
 		const LayerHandle backdrop_source_layer = render_manager->GetTopLayer();
 
-		if (!filters.empty() || !mask_images.empty())
+		if (filter_layer)
 		{
 			render_manager->PushLayer();
 		}
@@ -285,7 +292,7 @@ void ElementEffects::RenderEffects(RenderStage render_stage)
 	}
 	else if (render_stage == RenderStage::Exit)
 	{
-		if (!filters.empty() || !mask_images.empty())
+		if (filter_layer)
 		{
 			ApplyClippingRegion(PropertyId::Filter);
 

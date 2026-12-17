@@ -60,6 +60,8 @@ private:
 	bool effects_dirty = false;
 	// If set, element data of all decorators need to be regenerated.
 	bool effects_data_dirty = false;
+	// Whether the element draws into a layer of its own: a filter compiled, or it has mask images.
+	bool filter_layer = false;
 };
 
 } // namespace Rml
