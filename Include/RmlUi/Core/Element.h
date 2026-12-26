@@ -25,6 +25,7 @@ class EventListener;
 class ElementBackgroundBorder;
 class ElementDefinition;
 class ElementDocument;
+class ElementEffects;
 class ElementScroll;
 class ElementStyle;
 class LayoutEngine;
@@ -600,7 +601,9 @@ protected:
 	/// Forces the element to generate a local stacking context, regardless of the value of its z-index property.
 	void ForceLocalStackingContext();
 
-	/// Called during the update loop after children are updated.
+	/// Called during the update loop, before the element's properties and children are updated.
+	/// @note An element that overrides this is updated on every Context::Update. The base implementation tells that there is
+	/// nothing to do here, so that unchanged elements can be skipped: an override must not call it.
 	virtual void OnUpdate();
 	/// Called during render after backgrounds, borders, decorators, but before children, are rendered.
 	virtual void OnRender();
@@ -631,9 +634,10 @@ protected:
 	/// @param[in] child The element that has been removed. This may be this element.
 	virtual void OnChildRemove(Element* child);
 
-	/// Forces a re-layout of this element, and any other elements required.
+	/// Forces a re-layout of this element, and any other elements required: all that is inside the nearest absolutely
+	/// positioned element (this one or an ancestor), or else the whole document.
 	virtual void DirtyLayout();
-	/// Returns true if the element has been marked as needing a re-layout.
+	/// Returns true if anything in the element's document has been marked as needing a re-layout.
 	virtual bool IsLayoutDirty();
 
 	/// Returns the RML of this element and all children.
@@ -660,6 +664,16 @@ private:
 	void SetParent(Element* parent);
 
 	void SetDataModel(DataModel* new_data_model);
+
+	/// Has the next update visit this element. Must be called for every change that Element::Update acts on.
+	void DirtyUpdate();
+
+	/// Finds the absolutely positioned elements to lay out again below this element, and clears the marks.
+	/// @param[out] layout_roots The outermost elements that each can be formatted on their own.
+	/// @return True if something that needs a new layout is not inside any of them.
+	bool CollectDirtyLayout(ElementList& layout_roots);
+	/// Clears the marks set by DirtyLayout on this element and its descendants.
+	void ClearDirtyLayout();
 
 	void DirtyAbsoluteOffset();
 	void DirtyAbsoluteOffsetRecursive();
@@ -724,6 +738,13 @@ private:
 	bool dirty_transform : 1;
 	bool dirty_perspective : 1;
 
+	bool dirty_update : 1;       // This element needs a visit in the next update.
+	bool dirty_child_update : 1; // Some descendant does. If set, then it is set on all ancestors.
+	bool on_update_empty : 1;    // OnUpdate is not overridden.
+
+	bool dirty_layout : 1;       // The layout of this element's contents, or its own size, is out of date.
+	bool dirty_child_layout : 1; // Same for some descendant. If set, then it is set on all ancestors up to the document.
+
 	OwnedElementList children;
 	int num_non_dom_children;
 
@@ -786,6 +807,8 @@ private:
 	ElementMeta* meta;
 
 	friend class Rml::Context;
+	friend class Rml::ElementDocument;
+	friend class Rml::ElementEffects;
 	friend class Rml::ElementStyle;
 	friend class Rml::ContainerBox;
 	friend class Rml::InlineLevelBox;

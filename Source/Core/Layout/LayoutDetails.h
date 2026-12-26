@@ -90,6 +90,15 @@ public:
 
 	static String GetDebugElementName(Element* element);
 
+	/// Returns true if an element with these values is the containing block of the absolutely positioned elements inside it.
+	static bool IsPositionedContainingBlock(const ComputedValues& computed);
+
+	/// Returns true if an absolutely positioned element's left and right decide its width or margins, or leave it at its place in the flow. Otherwise they only
+	/// move it.
+	static bool InsetsAffectLayoutX(const ComputedValues& computed);
+	/// The same for its top and bottom.
+	static bool InsetsAffectLayoutY(const ComputedValues& computed);
+
 	static bool IsScrollContainer(Style::Overflow overflow_x, Style::Overflow overflow_y)
 	{
 		return overflow_x != Style::Overflow::Visible || overflow_y != Style::Overflow::Visible;

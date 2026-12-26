@@ -3,6 +3,7 @@
 #include "../../../Include/RmlUi/Core/Element.h"
 #include "../../../Include/RmlUi/Core/ElementScroll.h"
 #include "../../../Include/RmlUi/Core/Profiling.h"
+#include "../ElementMeta.h"
 #include "FlexFormattingContext.h"
 #include "FormattingContext.h"
 #include "LayoutDetails.h"
@@ -74,21 +75,37 @@ void ContainerBox::ClosePositionedElements()
 				relative_position += ancestor->GetRelativeOffset(BoxArea::Border);
 
 			// Now simply add the result to the stored static position to get the static position in our local space.
-			Vector2f offset = relative_position + static_position;
+			const Vector2f static_offset = relative_position + static_position;
 
-			// Lay out the element.
-			FormattingContext::FormatIndependent(this, absolute_element, nullptr, FormattingContextType::Block);
+			FormatPositionedElement(absolute_element, static_offset, element);
 
-			// Now that the element's box has been built, we can offset the position we determined was appropriate for
-			// it by the element's margin. This is necessary because the coordinate system for the box begins at the
-			// border, not the margin.
-			offset.x += absolute_element->GetBox().GetEdge(BoxArea::Margin, BoxEdge::Left);
-			offset.y += absolute_element->GetBox().GetEdge(BoxArea::Margin, BoxEdge::Top);
-
-			// Set the offset of the element; the element itself will take care of any RCSS-defined positional offsets.
-			absolute_element->SetOffset(offset, element);
+			// Nothing outside the element depends on its layout, so the layout engine can later repeat this step alone.
+			PositionedFormat& format = absolute_element->meta->positioned_format;
+			format.valid = true;
+			format.containing_block = LayoutDetails::GetContainingBlock(this, absolute_element->GetPosition()).size;
+			format.static_offset = static_offset;
 		}
 	}
+}
+
+void ContainerBox::FormatPositionedElement(Element* positioned_element, Vector2f static_offset, Element* offset_parent)
+{
+	// Lay out the element.
+	FormattingContext::FormatIndependent(this, positioned_element, nullptr, FormattingContextType::Block);
+
+	const ComputedValues& computed = positioned_element->GetComputedValues();
+	positioned_element->meta->positioned_format.insets_affect_x = LayoutDetails::InsetsAffectLayoutX(computed);
+	positioned_element->meta->positioned_format.insets_affect_y = LayoutDetails::InsetsAffectLayoutY(computed);
+
+	// Now that the element's box has been built, we can offset the position we determined was appropriate for
+	// it by the element's margin. This is necessary because the coordinate system for the box begins at the
+	// border, not the margin.
+	Vector2f offset = static_offset;
+	offset.x += positioned_element->GetBox().GetEdge(BoxArea::Margin, BoxEdge::Left);
+	offset.y += positioned_element->GetBox().GetEdge(BoxArea::Margin, BoxEdge::Top);
+
+	// Set the offset of the element; the element itself will take care of any RCSS-defined positional offsets.
+	positioned_element->SetOffset(offset, offset_parent);
 }
 
 void ContainerBox::SetElementBaseline(float element_baseline)
@@ -109,8 +126,7 @@ ContainerBox::ContainerBox(Type type, Element* element, ContainerBox* parent_con
 		const auto& computed = element->GetComputedValues();
 		overflow_x = computed.overflow_x();
 		overflow_y = computed.overflow_y();
-		is_absolute_positioning_containing_block = (computed.position() != Style::Position::Static || computed.has_local_transform() ||
-			computed.has_local_perspective() || computed.has_filter() || computed.has_backdrop_filter() || computed.has_mask_image());
+		is_absolute_positioning_containing_block = LayoutDetails::IsPositionedContainingBlock(computed);
 	}
 }
 

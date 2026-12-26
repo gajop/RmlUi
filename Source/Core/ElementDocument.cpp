@@ -494,6 +494,25 @@ void ElementDocument::UpdateLayout()
 {
 	// Note: Carefully consider when to call this function for performance reasons.
 	// Ideally, only called once per update loop.
+	if (!layout_dirty && dirty_child_layout)
+	{
+		// What changed inside an absolutely positioned element does not affect anything outside it.
+		ElementList layout_roots;
+		for (const ElementPtr& child : children)
+		{
+			if ((child->dirty_layout || child->dirty_child_layout) && child->CollectDirtyLayout(layout_roots))
+				layout_dirty = true;
+		}
+
+		if (!layout_dirty)
+		{
+			RMLUI_ZoneScopedN("FormatPositionedElements");
+			for (Element* element : layout_roots)
+				LayoutEngine::FormatPositionedElement(element);
+			ClearDirtyLayout();
+		}
+	}
+
 	if (layout_dirty)
 	{
 		RMLUI_ZoneScoped;
@@ -508,6 +527,7 @@ void ElementDocument::UpdateLayout()
 		// Ignore dirtied layout during document formatting. Layouting must not require re-iteration.
 		// In particular, scrollbars being enabled may set the dirty flag, but this case is already handled within the layout engine.
 		layout_dirty = false;
+		ClearDirtyLayout();
 	}
 }
 
@@ -564,7 +584,7 @@ void ElementDocument::DirtyLayout()
 
 bool ElementDocument::IsLayoutDirty()
 {
-	return layout_dirty;
+	return layout_dirty || dirty_child_layout;
 }
 
 void ElementDocument::DirtyVwAndVhProperties()

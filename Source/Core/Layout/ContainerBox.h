@@ -22,6 +22,10 @@ public:
 	// Adds a relatively positioned element which we act as a containing block for.
 	void AddRelativeElement(Element* element);
 
+	// Formats and positions an absolutely positioned element that we act as a containing block for.
+	// @param[in] static_offset The position of the element's margin corner in the flow, relative to the offset parent.
+	void FormatPositionedElement(Element* positioned_element, Vector2f static_offset, Element* offset_parent);
+
 	ContainerBox* GetParent() { return parent_container; }
 	Element* GetElement() { return element; }
 

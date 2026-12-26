@@ -555,4 +555,28 @@ void LayoutDetails::BuildBoxHeight(Box& box, const ComputedValues& computed, flo
 	box.SetContent(content_area);
 }
 
+bool LayoutDetails::IsPositionedContainingBlock(const ComputedValues& computed)
+{
+	return computed.position() != Style::Position::Static || computed.has_local_transform() || computed.has_local_perspective() ||
+		computed.has_filter() || computed.has_backdrop_filter() || computed.has_mask_image();
+}
+
+bool LayoutDetails::InsetsAffectLayoutX(const ComputedValues& computed)
+{
+	const bool left_auto = (computed.left().type == Style::Left::Auto);
+	const bool right_auto = (computed.right().type == Style::Right::Auto);
+	const bool sized_by_insets = (computed.width().type == Style::Width::Auto || computed.margin_left().type == Style::Margin::Auto ||
+		computed.margin_right().type == Style::Margin::Auto);
+	return (left_auto && right_auto) || (!left_auto && !right_auto && sized_by_insets);
+}
+
+bool LayoutDetails::InsetsAffectLayoutY(const ComputedValues& computed)
+{
+	const bool top_auto = (computed.top().type == Style::Top::Auto);
+	const bool bottom_auto = (computed.bottom().type == Style::Bottom::Auto);
+	const bool sized_by_insets = (computed.height().type == Style::Height::Auto || computed.margin_top().type == Style::Margin::Auto ||
+		computed.margin_bottom().type == Style::Margin::Auto);
+	return (top_auto && bottom_auto) || (!top_auto && !bottom_auto && sized_by_insets);
+}
+
 } // namespace Rml

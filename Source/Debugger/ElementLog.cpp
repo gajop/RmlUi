@@ -168,8 +168,6 @@ void ElementLog::AddLogMessage(Log::Type type, const String& message)
 
 void ElementLog::OnUpdate()
 {
-	ElementDocument::OnUpdate();
-
 	if (dirty_logs)
 	{
 		// Set the log content:

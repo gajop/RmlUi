@@ -103,8 +103,6 @@ bool ElementFormControlSelect::IsSelectBoxVisible()
 
 void ElementFormControlSelect::OnUpdate()
 {
-	ElementFormControl::OnUpdate();
-
 	MoveChildren();
 
 	widget->OnUpdate();

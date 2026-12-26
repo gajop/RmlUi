@@ -412,7 +412,7 @@ float ElementStyle::ResolveRelativeLength(NumericValue value, RelativeTarget rel
 
 void ElementStyle::DirtyInheritedProperties()
 {
-	dirty_properties |= StyleSheetSpecification::GetRegisteredInheritedProperties();
+	DirtyProperties(StyleSheetSpecification::GetRegisteredInheritedProperties());
 }
 
 void ElementStyle::DirtyPropertiesWithUnits(Units units)
@@ -471,11 +471,13 @@ PropertiesIterator ElementStyle::Iterate() const
 void ElementStyle::DirtyProperty(PropertyId id)
 {
 	dirty_properties.Insert(id);
+	element->DirtyUpdate();
 }
 
 void ElementStyle::DirtyProperties(const PropertyIdSet& properties)
 {
 	dirty_properties |= properties;
+	element->DirtyUpdate();
 }
 
 PropertyIdSet ElementStyle::ComputeValues(Style::ComputedValues& values, const Style::ComputedValues* parent_values,
@@ -907,7 +909,7 @@ PropertyIdSet ElementStyle::ComputeValues(Style::ComputedValues& values, const S
 		for (int i = 0; i < element->GetNumChildren(true); i++)
 		{
 			auto child = element->GetChild(i);
-			child->GetStyle()->dirty_properties |= dirty_inherited_properties;
+			child->GetStyle()->DirtyProperties(dirty_inherited_properties);
 		}
 	}
 

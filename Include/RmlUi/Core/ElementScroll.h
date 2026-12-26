@@ -43,6 +43,9 @@ public:
 	/// @return The size of the scrollbar, or 0 if the scrollbar is disabled.
 	float GetScrollbarSize(Orientation orientation);
 
+	/// Returns true if a scrollbar was created, enabled or not.
+	bool HasScrollbar() const { return scrollbars[VERTICAL].widget || scrollbars[HORIZONTAL].widget; }
+
 	/// Formats the enabled scrollbars based on the current size of the host element.
 	void FormatScrollbars();
 

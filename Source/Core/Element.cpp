@@ -26,6 +26,7 @@
 #include "ElementStyle.h"
 #include "EventDispatcher.h"
 #include "EventSpecification.h"
+#include "Layout/LayoutDetails.h"
 #include "Layout/LayoutEngine.h"
 #include "PluginRegistry.h"
 #include "Pool.h"
@@ -67,7 +68,8 @@ static float GetScrollOffsetDelta(ScrollAlignment alignment, float begin_offset,
 Element::Element(const String& tag) :
 	local_stacking_context(false), local_stacking_context_forced(false), stacking_context_dirty(false), computed_values_are_default_initialized(true),
 	visible(true), offset_fixed(false), absolute_offset_dirty(true), rounded_main_padding_size_dirty(true), dirty_definition(false),
-	dirty_child_definitions(false), dirty_animation(false), dirty_transition(false), dirty_transform(false), dirty_perspective(false), tag(tag),
+	dirty_child_definitions(false), dirty_animation(false), dirty_transition(false), dirty_transform(false), dirty_perspective(false),
+	dirty_update(true), dirty_child_update(false), on_update_empty(false), dirty_layout(false), dirty_child_layout(false), tag(tag),
 	relative_offset_base(0, 0), relative_offset_position(0, 0), absolute_offset(0, 0), scroll_offset(0, 0)
 {
 	RMLUI_ASSERT(tag == StringUtilities::ToLower(tag));
@@ -119,6 +121,9 @@ void Element::Update(float dp_ratio, Vector2f vp_dimensions)
 	RMLUI_ZoneText(name.c_str(), name.size());
 #endif
 
+	// Anything that marks this element from here on is handled below, or in the next update.
+	dirty_update = false;
+
 	OnUpdate();
 
 	HandleTransitionProperty();
@@ -139,14 +144,29 @@ void Element::Update(float dp_ratio, Vector2f vp_dimensions)
 
 	meta->effects.InstanceEffects();
 
+	dirty_child_update = false;
 	for (size_t i = 0; i < children.size(); i++)
-		children[i]->Update(dp_ratio, vp_dimensions);
+	{
+		if (children[i]->dirty_update || children[i]->dirty_child_update)
+			children[i]->Update(dp_ratio, vp_dimensions);
+	}
 
 	if (!animations.empty() && IsVisible(true))
 	{
 		if (Context* ctx = GetContext())
 			ctx->RequestNextUpdate(0);
 	}
+
+	// Animations, scrollbars and custom elements follow the time or their own state.
+	if (!on_update_empty || !animations.empty() || meta->scroll.HasScrollbar())
+		DirtyUpdate();
+}
+
+void Element::DirtyUpdate()
+{
+	dirty_update = true;
+	for (Element* ancestor = parent; ancestor && !ancestor->dirty_child_update; ancestor = ancestor->parent)
+		ancestor->dirty_child_update = true;
 }
 
 void Element::UpdateProperties(const float dp_ratio, const Vector2f vp_dimensions)
@@ -1657,7 +1677,10 @@ void Element::ForceLocalStackingContext()
 	DirtyStackingContext();
 }
 
-void Element::OnUpdate() {}
+void Element::OnUpdate()
+{
+	on_update_empty = true;
+}
 
 void Element::OnRender() {}
 
@@ -1777,32 +1800,50 @@ void Element::OnPropertyChange(const PropertyIdSet& changed_properties)
 		changed_properties.Contains(PropertyId::Left)      //
 	);
 
-	// See if the document layout needs to be updated.
-	if (!IsLayoutDirty())
+	// Force a relayout if any of the changed properties require it.
+	const PropertyIdSet changed_properties_forcing_layout =
+		(changed_properties & StyleSheetSpecification::GetRegisteredPropertiesForcingLayout());
+
+	if (!changed_properties_forcing_layout.Empty())
 	{
-		// Force a relayout if any of the changed properties require it.
-		const PropertyIdSet changed_properties_forcing_layout =
-			(changed_properties & StyleSheetSpecification::GetRegisteredPropertiesForcingLayout());
+		// These can add this element to the flow around it, or take it out.
+		if (parent &&
+			(changed_properties.Contains(PropertyId::Display) || changed_properties.Contains(PropertyId::Position) ||
+				changed_properties.Contains(PropertyId::Float)))
+			parent->DirtyLayout();
 
-		if (!changed_properties_forcing_layout.Empty())
-		{
+		DirtyLayout();
+	}
+	else if (top_right_bottom_left_changed)
+	{
+		// Normally, the position properties only affect the position of the element and not the layout. Thus, these properties are not registered
+		// as affecting layout. However, when absolutely positioned elements with both left & right, or top & bottom are set to definite values,
+		// they affect the size of the element and thereby also the layout. With neither, the element goes back to its place in the flow, which
+		// the layout knows. The same goes for an element that was laid out in one of these ways, and no longer is. These layout-dirtying
+		// conditions need to be registered manually.
+		using namespace Style;
+		const ComputedValues& computed = GetComputedValues();
+		const bool absolutely_positioned = (computed.position() == Position::Absolute || computed.position() == Position::Fixed);
+		const bool left_right_changed = (changed_properties.Contains(PropertyId::Left) || changed_properties.Contains(PropertyId::Right));
+		const bool top_bottom_changed = (changed_properties.Contains(PropertyId::Top) || changed_properties.Contains(PropertyId::Bottom));
+		const PositionedFormat& format = meta->positioned_format;
+
+		if (absolutely_positioned &&
+			((left_right_changed && (format.insets_affect_x || LayoutDetails::InsetsAffectLayoutX(computed))) ||
+				(top_bottom_changed && (format.insets_affect_y || LayoutDetails::InsetsAffectLayoutY(computed)))))
 			DirtyLayout();
-		}
-		else if (top_right_bottom_left_changed)
-		{
-			// Normally, the position properties only affect the position of the element and not the layout. Thus, these properties are not registered
-			// as affecting layout. However, when absolutely positioned elements with both left & right, or top & bottom are set to definite values,
-			// they affect the size of the element and thereby also the layout. This layout-dirtying condition needs to be registered manually.
-			using namespace Style;
-			const ComputedValues& computed = GetComputedValues();
-			const bool absolutely_positioned = (computed.position() == Position::Absolute || computed.position() == Position::Fixed);
-			const bool sized_width =
-				(computed.width().type == Width::Auto && computed.left().type != Left::Auto && computed.right().type != Right::Auto);
-			const bool sized_height =
-				(computed.height().type == Height::Auto && computed.top().type != Top::Auto && computed.bottom().type != Bottom::Auto);
+	}
 
-			if (absolutely_positioned && (sized_width || sized_height))
-				DirtyLayout();
+	// Properties outside the layout can still make this element the containing block of the absolutely positioned elements inside it, or end that.
+	if (changed_properties.Contains(PropertyId::Position) || changed_properties.Contains(PropertyId::Transform) ||
+		changed_properties.Contains(PropertyId::Perspective) || changed_properties.Contains(PropertyId::Filter) ||
+		changed_properties.Contains(PropertyId::BackdropFilter) || changed_properties.Contains(PropertyId::MaskImage))
+	{
+		const bool contains_positioned = LayoutDetails::IsPositionedContainingBlock(meta->computed_values);
+		if (meta->contains_positioned != contains_positioned)
+		{
+			meta->contains_positioned = contains_positioned;
+			DirtyLayout();
 		}
 	}
 
@@ -1935,11 +1976,13 @@ void Element::OnPropertyChange(const PropertyIdSet& changed_properties)
 	if (changed_properties.Contains(PropertyId::Animation))
 	{
 		dirty_animation = true;
+		DirtyUpdate();
 	}
 	// Check for `transition' changes
 	if (changed_properties.Contains(PropertyId::Transition))
 	{
 		dirty_transition = true;
+		DirtyUpdate();
 	}
 }
 
@@ -1951,8 +1994,56 @@ void Element::OnChildRemove(Element* /*child*/) {}
 
 void Element::DirtyLayout()
 {
-	if (Element* document = GetOwnerDocument())
-		document->DirtyLayout();
+	if (!GetOwnerDocument())
+		return;
+
+	dirty_layout = true;
+	for (Element* ancestor = parent; ancestor && !ancestor->dirty_child_layout; ancestor = ancestor->parent)
+		ancestor->dirty_child_layout = true;
+}
+
+bool Element::CollectDirtyLayout(ElementList& layout_roots)
+{
+	const size_t num_layout_roots = layout_roots.size();
+	bool dirty = dirty_layout;
+
+	// Nothing inside is laid out while this is not displayed. Displaying it lays out all of it.
+	if (!dirty && GetComputedValues().display() != Style::Display::None)
+	{
+		for (const ElementPtr& child : children)
+		{
+			if ((child->dirty_layout || child->dirty_child_layout) && child->CollectDirtyLayout(layout_roots))
+			{
+				dirty = true;
+				break;
+			}
+		}
+	}
+
+	ClearDirtyLayout();
+
+	if (GetComputedValues().display() == Style::Display::None)
+		return false;
+
+	if (dirty && LayoutEngine::CanFormatPositionedElement(this))
+	{
+		layout_roots.resize(num_layout_roots);
+		layout_roots.push_back(this);
+		return false;
+	}
+
+	return dirty;
+}
+
+void Element::ClearDirtyLayout()
+{
+	dirty_layout = false;
+	dirty_child_layout = false;
+	for (const ElementPtr& child : children)
+	{
+		if (child->dirty_layout || child->dirty_child_layout)
+			child->ClearDirtyLayout();
+	}
 }
 
 bool Element::IsLayoutDirty()
@@ -2137,6 +2228,10 @@ void Element::SetParent(Element* _parent)
 		// We need to update our definition and make sure we inherit the properties of our new parent.
 		DirtyDefinition(DirtyNodes::Self);
 		meta->style.DirtyInheritedProperties();
+
+		// The marks of a moved element must be reachable from its new ancestors.
+		if (dirty_layout || dirty_child_layout)
+			DirtyLayout();
 	}
 
 	// The transform state may require recalculation.
@@ -2452,9 +2547,13 @@ void Element::DirtyDefinition(DirtyNodes dirty_nodes)
 	case DirtyNodes::SelfAndSiblings:
 		dirty_definition = true;
 		if (parent)
+		{
 			parent->dirty_child_definitions = true;
+			parent->DirtyUpdate();
+		}
 		break;
 	}
+	DirtyUpdate();
 }
 
 void Element::UpdateDefinition()
@@ -2475,7 +2574,10 @@ void Element::UpdateDefinition()
 	{
 		dirty_child_definitions = false;
 		for (const ElementPtr& child : children)
+		{
 			child->dirty_definition = true;
+			child->DirtyUpdate();
+		}
 	}
 }
 
@@ -2569,6 +2671,7 @@ ElementAnimationList::iterator Element::StartAnimation(PropertyId property_id, c
 		ElementAnimationOrigin origin = (initiated_by_animation_property ? ElementAnimationOrigin::Animation : ElementAnimationOrigin::User);
 		double start_time = Clock::GetElapsedTime() + (double)delay;
 		*it = ElementAnimation{property_id, origin, value, *this, start_time, 0.0f, num_iterations, alternate_direction};
+		DirtyUpdate();
 	}
 
 	if (!it->IsInitalized())
