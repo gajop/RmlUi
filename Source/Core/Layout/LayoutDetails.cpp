@@ -565,18 +565,16 @@ bool LayoutDetails::InsetsAffectLayoutX(const ComputedValues& computed)
 {
 	const bool left_auto = (computed.left().type == Style::Left::Auto);
 	const bool right_auto = (computed.right().type == Style::Right::Auto);
-	const bool sized_by_insets = (computed.width().type == Style::Width::Auto || computed.margin_left().type == Style::Margin::Auto ||
-		computed.margin_right().type == Style::Margin::Auto);
-	return (left_auto && right_auto) || (!left_auto && !right_auto && sized_by_insets);
+	const bool margin_auto = (computed.margin_left().type == Style::Margin::Auto || computed.margin_right().type == Style::Margin::Auto);
+	return (left_auto && right_auto) || margin_auto || (!left_auto && !right_auto && computed.width().type == Style::Width::Auto);
 }
 
 bool LayoutDetails::InsetsAffectLayoutY(const ComputedValues& computed)
 {
 	const bool top_auto = (computed.top().type == Style::Top::Auto);
 	const bool bottom_auto = (computed.bottom().type == Style::Bottom::Auto);
-	const bool sized_by_insets = (computed.height().type == Style::Height::Auto || computed.margin_top().type == Style::Margin::Auto ||
-		computed.margin_bottom().type == Style::Margin::Auto);
-	return (top_auto && bottom_auto) || (!top_auto && !bottom_auto && sized_by_insets);
+	const bool margin_auto = (computed.margin_top().type == Style::Margin::Auto || computed.margin_bottom().type == Style::Margin::Auto);
+	return (top_auto && bottom_auto) || margin_auto || (!top_auto && !bottom_auto && computed.height().type == Style::Height::Auto);
 }
 
 } // namespace Rml

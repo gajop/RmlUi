@@ -24,6 +24,7 @@ static const String document_partial_rml = R"(
 		#stretch { left: 5px; right: 40%; top: auto; bottom: 3%; min-height: 20px; display: flex; gap: 4px; }
 		#static { left: auto; top: auto; width: 100px; margin-left: 7%; }
 		#flow { width: 50%; }
+		#pushed { position: absolute; left: 10px; bottom: 20px; width: 100px; height: 30px; margin-left: auto; margin-top: auto; }
 		.child { position: absolute; right: 2px; bottom: 10%; height: 50%; width: 30%; }
 		.item { flex: 1 1 auto; min-width: 0; }
 		.scroll { height: 30px; overflow-y: auto; }
@@ -43,6 +44,7 @@ static const String document_partial_rml = R"(
 	<div id="shrink" class="panel"><span id="shrink-text">Text</span><div id="shrink-child" class="child"><span id="shrink-child-text">c</span></div></div>
 	<div id="stretch" class="panel"><div id="item-0" class="item"><span id="item-0-text">One</span></div><div id="item-1" class="item scroll"><span id="item-1-text">Two</span></div><div id="item-2" class="item relative"><div id="deep" class="child"><span id="deep-text">Deep</span></div></div></div>
 	<div id="outer" class="panel"><div id="inner" class="panel"><span id="inner-text">Inner</span></div></div>
+	<div id="pushed"><span id="pushed-text">Pushed</span></div>
 </body>
 </rml>
 )";
@@ -89,7 +91,7 @@ TEST_CASE("partial_update.same_as_everything")
 	document->Show();
 	UpdateAll(context, document);
 
-	const StringList ids = {"flow", "static", "shrink", "shrink-child", "stretch", "item-0", "item-1", "item-2", "deep", "outer", "inner"};
+	const StringList ids = {"flow", "static", "shrink", "shrink-child", "stretch", "item-0", "item-1", "item-2", "deep", "outer", "inner", "pushed"};
 	const StringList classes = {"hidden", "relative", "panel", "child", "big", "red", "wide", "scroll", "item", "tag"};
 	const StringList properties = {"left", "right", "top", "bottom", "width", "height", "margin-left", "padding", "font-size", "position", "display",
 		"float", "transform", "overflow"};
